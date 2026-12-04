@@ -1,0 +1,240 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دعوة زفاف</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#fbf7ef;--gold:#b89555;--dark:#554638;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--dark);font-family:'Cairo',sans-serif;text-align:center}
+main{max-width:680px;margin:auto;padding:25px 18px 60px}
+.card{background:#fffdf9;border:1px solid #e8dcc5;border-radius:22px;padding:28px 20px;margin:20px auto;box-shadow:0 8px 30px #8b74401a}
+h1,h2,.names{font-family:'Amiri',serif;color:#987744}
+h1{font-size:38px;margin:12px 0}
+h2{font-size:29px}
+p{line-height:2}
+input,button,textarea{font:inherit;border-radius:12px;padding:13px;width:100%;margin:8px 0}
+input,textarea{border:1px solid #d9c9ad;background:#fff}
+button{background:var(--gold);color:white;border:0;cursor:pointer;font-weight:bold}
+button:disabled{opacity:.6}
+button.secondary{background:#8c8172}
+.names{font-size:36px;line-height:1.6}
+.small{font-size:13px;color:#8b7b68}
+.hidden{display:none!important}
+.flower{color:#c3a36a;font-size:30px}
+.envelope{font-size:65px;cursor:pointer;animation:float 2s infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+#invitation{display:none}
+#invitation.open{display:block;animation:fade .8s}
+@keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.guest-row{text-align:right;border-bottom:1px solid #eee2d1;padding:12px 0}
+.admin-link{font-size:12px;color:#aa9a83;text-decoration:underline;cursor:pointer;margin-top:30px;display:inline-block}
+label{display:block;text-align:right;margin-top:10px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<section class="card" id="welcome">
+<div class="flower">✿ ❀ ✿</div>
+<p>بكل الحب والفرح، يسعدنا دعوتكم لمشاركتنا أجمل أيام العمر</p>
+<h1>دعوة زفاف</h1>
+<p>اكتبي اسمك لفتح دعوتك</p>
+<input id="guestName" placeholder="اسمك الكريم" maxlength="100">
+<button id="enterBtn" onclick="registerGuest()">افتحي دعوتك</button>
+<p id="entryError" class="small"></p>
+<div class="small">يسعدنا حضوركم ومشاركتكم فرحتنا</div>
+</section>
+
+<section class="card hidden" id="invitation">
+<div class="flower">✿ ❀ ✿</div>
+<p>بسم الله الرحمن الرحيم</p>
+<p>بكل الحب نتشرف بدعوتكم لحضور حفل زفاف</p>
+<div class="names"><span id="brideDisplay">العروس</span><br>♡<br><span id="groomDisplay">العريس</span></div>
+<p id="inviteMessage">وجودكم يكمّل فرحتنا ويجعل يومنا أجمل.</p>
+<div class="card">
+<p>اليوم والتاريخ</p><h2 id="dateDisplay">سيتم الإعلان قريباً</h2>
+<p>الوقت</p><h2 id="timeDisplay">سيتم الإعلان قريباً</h2>
+<p>المكان</p><h2 id="venueDisplay">سيتم الإعلان قريباً</h2>
+<p id="addressDisplay"></p>
+</div>
+<p>نتمنى تأكيد حضوركم</p>
+<button onclick="sendRSVP('attending')">بكل سرور، سأحضر ♡</button>
+<button class="secondary" onclick="sendRSVP('declined')">أعتذر عن الحضور</button>
+<p id="rsvpMessage" class="small"></p>
+<div class="flower">❀</div>
+</section>
+
+<section class="card hidden" id="adminLogin">
+<h2>لوحة الإدارة</h2>
+<p>تسجيل دخول الإدارة</p>
+<input id="adminEmail" type="email" placeholder="البريد الإلكتروني">
+<input id="adminPassword" type="password" placeholder="كلمة المرور">
+<button onclick="adminLogin()">تسجيل الدخول</button>
+<p id="adminError" class="small"></p>
+</section>
+
+<section class="card hidden" id="dashboard">
+<h2>إدارة الدعوة</h2>
+<button class="secondary" onclick="logoutAdmin()">تسجيل الخروج</button>
+<h2>تعديل تفاصيل الزفاف</h2>
+<label>اسم العروس</label><input id="brideInput">
+<label>اسم العريس</label><input id="groomInput">
+<label>تاريخ الزفاف</label><input id="dateInput" type="date">
+<label>الوقت</label><input id="timeInput">
+<label>اسم المكان</label><input id="venueInput">
+<label>العنوان</label><input id="addressInput">
+<label>رسالة الدعوة</label><textarea id="messageInput" rows="3"></textarea>
+<button onclick="saveSettings()">حفظ التعديلات</button>
+<p id="settingsMessage" class="small"></p>
+<h2>قائمة الضيوف</h2>
+<button class="secondary" onclick="loadGuests()">تحديث القائمة</button>
+<div id="guestList"></div>
+</section>
+
+<a class="admin-link" href="#admin" onclick="showAdmin()">الإدارة</a>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = "https://cryfagxsaotgzadgljgs.supabase.co";
+const SUPABASE_KEY = "sb_publishable_VNNALaoRiDSgOyDltBRM_Q_Lf22GRDF ";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let guestToken = localStorage.getItem("wedding_guest_token");
+
+const $ = id => document.getElementById(id);
+
+function show(id){
+  ["welcome","invitation","adminLogin","dashboard"].forEach(x=>$(x).classList.add("hidden"));
+  $(id).classList.remove("hidden");
+}
+
+function showAdmin(){
+  show("adminLogin");
+}
+
+function safeText(value){
+  return String(value || "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+async function loadSettings(){
+  const {data,error} = await db.from("wedding_settings").select("*").eq("id",1).maybeSingle();
+  if(error){console.error(error);return}
+  if(!data)return;
+  $("brideDisplay").textContent=data.bride_name || "العروس";
+  $("groomDisplay").textContent=data.groom_name || "العريس";
+  $("dateDisplay").textContent=data.wedding_date || "سيتم الإعلان قريباً";
+  $("timeDisplay").textContent=data.wedding_time || "سيتم الإعلان قريباً";
+  $("venueDisplay").textContent=data.venue_name || "سيتم الإعلان قريباً";
+  $("addressDisplay").textContent=data.venue_address || "";
+  $("inviteMessage").textContent=data.invitation_text || "وجودكم يكمّل فرحتنا ويجعل يومنا أجمل.";
+}
+
+async function registerGuest(){
+  const name=$("guestName").value.trim();
+  $("entryError").textContent="";
+  if(!name){$("entryError").textContent="اكتبي اسمك أولاً";return}
+  $("enterBtn").disabled=true;
+  const {data,error}=await db.rpc("register_guest",{p_guest_name:name});
+  $("enterBtn").disabled=false;
+  if(error){console.error(error);$("entryError").textContent="ما قدرنا نسجل الاسم. تأكدي من الاتصال وحاولي مرة ثانية.";return}
+  guestToken=data;
+  localStorage.setItem("wedding_guest_token",data);
+  await openInvitation();
+}
+
+async function openInvitation(){
+  await loadSettings();
+  show("invitation");
+  $("invitation").classList.add("open");
+}
+
+async function sendRSVP(status){
+  if(!guestToken){$("rsvpMessage").textContent="انتهت الجلسة. ارجعي واكتبي اسمك من جديد.";return}
+  const {data,error}=await db.rpc("submit_guest_rsvp",{
+    p_access_token:guestToken,
+    p_rsvp_status:status
+  });
+  if(error){console.error(error);$("rsvpMessage").textContent="ما قدرنا نسجل ردك. حاولي مرة ثانية.";return}
+  $("rsvpMessage").textContent=data ? "شكراً لإعلامنا، تم تسجيل ردك ♡" : "ما لقينا تسجيلك. افتحي الدعوة من جديد.";
+}
+
+async function adminLogin(){
+  $("adminError").textContent="";
+  const email=$("adminEmail").value.trim();
+  const password=$("adminPassword").value;
+  const {error}=await db.auth.signInWithPassword({email,password});
+  if(error){$("adminError").textContent="تعذر تسجيل الدخول. تأكدي من البريد وكلمة المرور.";return}
+  show("dashboard");
+  await loadAdminData();
+}
+
+async function logoutAdmin(){
+  await db.auth.signOut();
+  show("adminLogin");
+}
+
+async function loadAdminData(){
+  const {data,error}=await db.from("wedding_settings").select("*").eq("id",1).maybeSingle();
+  if(error){$("settingsMessage").textContent="تعذر تحميل الإعدادات.";return}
+  if(data){
+    $("brideInput").value=data.bride_name||"";
+    $("groomInput").value=data.groom_name||"";
+    $("dateInput").value=data.wedding_date||"";
+    $("timeInput").value=data.wedding_time||"";
+    $("venueInput").value=data.venue_name||"";
+    $("addressInput").value=data.venue_address||"";
+    $("messageInput").value=data.invitation_text||"";
+  }
+  await loadGuests();
+}
+
+async function saveSettings(){
+  const values={
+    bride_name:$("brideInput").value.trim(),
+    groom_name:$("groomInput").value.trim(),
+    wedding_date:$("dateInput").value||null,
+    wedding_time:$("timeInput").value.trim(),
+    venue_name:$("venueInput").value.trim(),
+    venue_address:$("addressInput").value.trim(),
+    invitation_text:$("messageInput").value.trim(),
+    updated_at:new Date().toISOString()
+  };
+  const {error}=await db.from("wedding_settings").update(values).eq("id",1);
+  $("settingsMessage").textContent=error ? "تعذر الحفظ. تأكدي من صلاحيات الإدارة." : "تم حفظ التعديلات بنجاح ♡";
+  if(error)console.error(error);
+  else await loadSettings();
+}
+
+async function loadGuests(){
+  $("guestList").textContent="جاري تحميل القائمة...";
+  const {data,error}=await db.from("Guests").select("guest_name,opened_at,rsvp_status").order("created_at",{ascending:false});
+  if(error){$("guestList").textContent="تعذر تحميل الضيوف. تأكدي من تسجيل دخول الإدارة.";console.error(error);return}
+  if(!data.length){$("guestList").textContent="لا يوجد ضيوف حتى الآن.";return}
+  $("guestList").innerHTML=data.map(g=>`
+    <div class="guest-row">
+      <strong>${safeText(g.guest_name)}</strong><br>
+      <span class="small">وقت فتح الدعوة: ${safeText(g.opened_at ? new Date(g.opened_at).toLocaleString("ar") : "غير متوفر")}</span><br>
+      <span class="small">الرد: ${g.rsvp_status==="attending"?"سيحضر":g.rsvp_status==="declined"?"اعتذر":"لم يرد بعد"}</span>
+    </div>`).join("");
+}
+
+async function start(){
+  await loadSettings();
+  if(location.hash==="#admin"){show("adminLogin");return}
+  if(guestToken){
+    await openInvitation();
+  }else{
+    show("welcome");
+  }
+}
+
+start();
+</script>
+</body>
+</html>
